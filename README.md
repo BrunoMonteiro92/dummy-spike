@@ -10,19 +10,20 @@
 ![Node.js test runner](https://img.shields.io/badge/Testes-node%3Atest-5FA04E?logo=nodedotjs&logoColor=white)
 ![i18n](https://img.shields.io/badge/i18n-PT%20%7C%20EN%20%7C%20ES-0A7EA4)
 
-Vôlei de bonecos de pano (ragdoll) para navegadores modernos, refeito a partir do `RV.swf`, um jogo em Flash.
-A **física e as regras são as do jogo original**; gráficos, sons, música e interface foram refeitos do zero.
+Vôlei de bonecos de teste com física ragdoll, feito para rodar direto no navegador.
+Dois bonecos, uma bola, uma lança no lugar da rede e armadilhas nas paredes: vence quem fizer 10 pontos.
 
 **Em resumo:**
 
-- **Física original preservada:** a Box2DFlashAS3 2.0.1, o motor do jogo em Flash, foi traduzida de
-  ActionScript 3 para JavaScript por um conversor próprio (`tools/as3tojs.mjs`). A simulação roda no
-  mesmo passo fixo de 30 Hz, e o desenho é interpolado na taxa do monitor (60/120/144 Hz).
+- **Física ragdoll:** motor Box2D 2.0.1 em JavaScript, em passo fixo de 30 Hz e determinístico (a mesma
+  partida com os mesmos comandos sempre termina igual). O desenho é interpolado entre os passos,
+  então fica fluido em monitores de 60, 120 ou 144 Hz.
 - **Tecnologias:** JavaScript puro em módulos ES (ES2020), sem framework; renderização em **Canvas 2D**,
   com o cenário estático numa camada própria; interface em **HTML/CSS**; som e música sintetizados
   com a **Web Audio API**; controles por teclado, toque e **Gamepad API**; progresso salvo em
   `localStorage`; build com **Vite 8** e `vite-plugin-singlefile`, que gera um único `index.html`;
   testes da simulação com o executor nativo do Node (`node:test`).
+- **Modos:** torneio contra o computador em 5 níveis e partida local para 2 jogadores.
 - **Idiomas:** interface em português, inglês e espanhol.
 - **Plataformas:** Chrome, Edge, Firefox e Safari atuais, no desktop e no celular.
 
@@ -36,9 +37,20 @@ npm test           # testes headless da simulação (node:test)
 ```
 
 O `dist/index.html` não depende de nada externo: pode ser hospedado em qualquer lugar ou aberto com
-duplo clique. Funciona em Chrome, Edge, Firefox e Safari atuais, no desktop e no celular.
+duplo clique.
 
-## Controles
+## Como jogar
+
+- A partida vai até **10 pontos**: faça a bola tocar o chão do lado do adversário.
+- Cada lado pode tocar a bola no máximo **3 vezes** antes de mandá-la para o outro lado, e quem saca
+  não pode tocar de novo logo em seguida. Segurar a bola por mais de 6 segundos no saque dá ponto
+  para o adversário.
+- Se a bola acertar o **botão na parede** do seu lado, um **quebra-ossos** cai da escotilha e persegue
+  você até explodir. O botão tem quinas vivas: na face a bola volta reta, na quina sai na diagonal.
+- No **torneio**, cada ponto marcado vale 100 × nível e cada ponto sofrido custa 25 × nível. Vencer
+  um nível libera o próximo; o último já começa com um quebra-ossos em campo.
+
+### Controles
 
 | Ação                | Jogador 1 (esquerda) | Jogador 2 (direita) |
 | ------------------- | -------------------- | ------------------- |
@@ -50,81 +62,64 @@ duplo clique. Funciona em Chrome, Edge, Firefox e Safari atuais, no desktop e no
 Contra o computador, `W A S D` + `R` também controlam o jogador 1. `P`/`Esc` pausa, `M` silencia,
 `F` tela cheia. Gamepads funcionam (controle 1 = jogador 1). Em telas de toque aparecem botões na tela.
 
-## Como a física foi preservada
+## Destaques técnicos
 
-1. **Decompilação.** O `RV.swf` é um carregador MochiCrypt: o jogo de verdade está no binário
-   `mochicrypt.Payload`, cifrado com RC4 (chave nos últimos 16 bytes, só os primeiros 128 KiB) e
-   comprimido com zlib. Depois de decifrado, o SWF interno foi decompilado com JPEXS FFDec.
-2. **Identificação do motor.** O jogo usa a **Box2DFlashAS3 2.0.1**. Comparando o código decompilado
-   com o histórico do projeto, a versão é exatamente a revisão `fe0592cd` (junho de 2008): tem a
-   correção de `b2Body.DestroyShape` e ainda tem o bug `cp.shape2 = c.m_shape1` do
-   `b2ContactManager`. Todas as constantes de `b2Settings` e a lista de métodos de cada classe batem.
-   A única modificação do jogo é o campo `b2Body.e_bodytype`.
-3. **Tradução fiel.** `tools/as3tojs.mjs` traduz o fonte ActionScript 3 dessa revisão para um módulo
-   JavaScript (`src/physics/box2d.js`), emulando o que o JS não tem: `this` implícito, acesso a
-   membros estáticos e a semântica de `int`/`uint`/`Boolean` (por exemplo `var mid:int = (a + b) / 2`
-   trunca). AS3 e JS usam o mesmo `double` IEEE 754, então as contas são as mesmas.
-4. **Mesmo laço de jogo.** O SWF rodava a 30 quadros/s e chamava `Step(1/28, 10)` uma vez por quadro
-   (`1/200` durante a câmera lenta depois de um ponto). O novo jogo faz exatamente isso em passo
-   fixo de 30 Hz, e só **interpola o desenho** entre os passos para ficar fluido em monitores de
-   60/120/144 Hz. A ordem dentro do quadro é a original: `Step` → controles → regras → bonebreakers
-   → IA → limite de velocidade da bola. Rodar a física a 60 Hz (`Step(1/56)` duas vezes) mudaria
-   as trajetórias; por isso a imagem é que roda na taxa do monitor, não a simulação.
-   O cenário estático fica numa camada própria (a câmera o move com `transform` de CSS), e a
-   resolução interna tem um teto e cai sozinha se o aparelho não sustentar a taxa do monitor.
-5. **Mesmos dados.** Ordem de criação dos corpos (isso decide a ordem dos contatos), tamanhos,
-   densidades, atritos (0,5 / 0,51 identificam cada jogador), restituições, limites das juntas,
-   impulsos de pulo/movimento/saque, IA, parâmetros dos 5 níveis, regras de toque, o "quebra-ossos"
-   (massa 400, perseguição com rajadas de velocidade por nível, inclusive o `case 4` que cai no
-   `case 5`) e até a peculiaridade de `standPlayer` colocar os dois pés em `x - 7`.
-6. **Timers.** Os `flash.utils.Timer` (saque em 6 s, contagem de toques, câmera lenta de 2 s, IA,
-   botões, vida do quebra-ossos) são emulados no relógio da simulação (`src/game/Timer.js`), em
-   aritmética inteira, sem depender do relógio da máquina.
+- **Simulação separada do desenho.** `src/game` não toca no DOM: recebe comandos, avança um passo e
+  emite eventos (toque, ponto, explosão, som). O renderizador e o áudio só reagem a esses eventos.
+  Por isso a simulação roda sem navegador nos testes.
+- **Passo fixo e interpolação.** A física avança sempre `Step(1/28, 10)` a 30 Hz (`1/200` durante a
+  câmera lenta depois de um ponto). O renderizador guarda a posição de cada corpo antes do passo e
+  desenha um ponto intermediário entre os dois últimos passos, na taxa do monitor.
+- **Temporizadores determinísticos.** Saque, contagem de toques, câmera lenta, IA e armadilhas usam
+  um relógio próprio da simulação (`src/game/Timer.js`), em aritmética inteira, sem depender do
+  relógio da máquina.
+- **Desempenho.** O cenário estático é pintado uma vez numa camada própria, e a câmera o move com
+  `transform` de CSS. A vinheta é uma camada de CSS. A resolução interna tem um teto e cai sozinha
+  se o aparelho não sustentar a taxa do monitor.
+- **Visual.** Bonecos articulados com 12 juntas, rastro e brilho na bola, partículas, câmera lenta
+  com zoom no ponto, placar de 7 segmentos e uma torcida animada que comemora cada ponto.
+- **Áudio.** Todos os efeitos e as músicas do menu e da partida são sintetizados em tempo real com
+  a Web Audio API, sem arquivos de som.
+- **Internacionalização.** Os textos ficam em `src/i18n.js`. O idioma vem do navegador e pode ser
+  trocado no menu principal ou em Opções; a escolha fica salva. Para acrescentar um idioma, basta
+  incluir mais um bloco de textos (um teste confere que todos os idiomas têm as mesmas chaves).
 
-`npm test` roda partidas completas sem navegador e confere regras, determinismo e estabilidade.
-
-### Diferenças intencionais (fora da física)
-
-- Visual, áudio (sintetizado com Web Audio), música e interface novos.
-- Interface em português, inglês e espanhol (`src/i18n.js`). O idioma vem do navegador e pode ser
-  trocado no menu principal ou em Opções; a escolha fica salva.
-- A torcida pula o tempo todo, cada pessoa no seu ritmo, e só se agita de verdade (pulos mais altos
-  e rápidos, braços para cima) por alguns segundos depois de cada ponto.
-- Nome, personagens e arte originais não foram reaproveitados.
-- Pausar congela o jogo por completo (no original, a física parava mas os controles e a IA continuavam
-  agindo durante a pausa).
-- Um toque muito curto na tecla de saque, entre dois quadros, não se perde mais.
-- Os botões de prêmio são desenhados exatamente do tamanho da sua hitbox (caixa de 6 × 70 px com
-  quinas vivas). No original o desenho era uma placa bem maior que a área física, o que escondia
-  onde a bola realmente batia. A física é a mesma: na face a bola volta reta; na quina, sai na diagonal.
-- O progresso do torneio e as opções ficam salvos no navegador (`localStorage`). O placar on-line e
-  os links do portal original foram removidos.
+`npm test` roda partidas completas sem navegador e confere regras, determinismo, estabilidade, a
+colisão com os botões da parede e as traduções.
 
 ## Estrutura
 
-| Arquivo                         | Origem no jogo original                      |
-| ------------------------------- | -------------------------------------------- |
-| `src/physics/box2d.js`          | Box2DFlashAS3 2.0.1 (gerado, não editar)     |
-| `src/game/Simulation.js`        | `world/world.as`, `game.as`, `MyContactListener.as` |
-| `src/game/Ragdoll.js`           | `player/player.as`                           |
-| `src/game/AI.js`                | `player/AI.as`                               |
-| `src/game/Ball.js`              | `staff/ball.as`                              |
-| `src/game/Arena.js`             | `staff/ground.as`, botões de `prizeButton.as`|
-| `src/game/Bonebreaker.js`       | `staff/executer.as`, `staff/prizeButton.as`  |
-| `src/game/levels.js`            | `world/playgameMenu.as`, `color_changer.as`  |
-| `src/game/Input.js`             | `input/control.as` (+ toque e gamepad)       |
-| `src/game/Timer.js`             | `flash.utils.Timer`                          |
-| `src/render/*`, `src/audio/*`, `src/ui/*`, `index.html` | novos                |
+| Caminho                    | Conteúdo                                                        |
+| -------------------------- | --------------------------------------------------------------- |
+| `src/physics/box2d.js`     | Box2D 2.0.1 em JavaScript (gerado, não editar)                  |
+| `src/game/Simulation.js`   | Partida: regras, pontuação, contatos, câmera lenta, eventos     |
+| `src/game/Ragdoll.js`      | Bonecos articulados: corpos, juntas, pulo, saque, movimento     |
+| `src/game/AI.js`           | Adversário controlado pelo computador                           |
+| `src/game/Ball.js`         | Bola e limites de velocidade                                    |
+| `src/game/Arena.js`        | Paredes, teto, chão, lança e botões                             |
+| `src/game/Bonebreaker.js`  | Quebra-ossos e armadilhas                                       |
+| `src/game/levels.js`       | Parâmetros dos níveis do torneio e cores dos uniformes          |
+| `src/game/Input.js`        | Teclado, toque e gamepad                                        |
+| `src/game/Timer.js`        | Relógio e temporizadores da simulação                           |
+| `src/game/Store.js`        | Progresso e opções salvos no `localStorage`                     |
+| `src/render/`              | Renderizador em Canvas 2D, partículas, paleta e placar          |
+| `src/audio/Audio.js`       | Efeitos e música sintetizados                                   |
+| `src/ui/preview.js`        | Miniaturas dos bonecos na tela de opções                        |
+| `src/i18n.js`              | Textos em português, inglês e espanhol                          |
+| `src/main.js`, `index.html`, `src/style.css` | Menus, HUD e laço principal                   |
+| `tests/`                   | Testes da simulação                                             |
+| `tools/as3tojs.mjs`        | Conversor que gera `src/physics/box2d.js`                       |
 
-Para regenerar o motor a partir do fonte AS3 da Box2DFlashAS3 (revisão `fe0592cd`, com o campo
-`public var e_bodytype:uint = 0;` acrescentado em `b2Body`):
+### Regenerar o motor de física
+
+`src/physics/box2d.js` é gerado a partir do fonte ActionScript 3 da Box2DFlashAS3 2.0.1 (revisão
+`fe0592cd`, com o campo `public var e_bodytype:uint = 0;` acrescentado em `b2Body`). O conversor
+emula o que o JavaScript não tem: `this` implícito, acesso a membros estáticos e a semântica de
+`int`/`uint`/`Boolean` (por exemplo, `var mid:int = (a + b) / 2` trunca).
 
 ```bash
 node tools/as3tojs.mjs caminho/para/Box2D src/physics/box2d.js
 ```
-
-O `RV.swf` original não faz parte deste repositório: é um jogo de terceiros, protegido por direitos
-autorais. Ele só é necessário para refazer a decompilação, não para rodar o jogo.
 
 ## Licenças
 
