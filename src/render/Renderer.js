@@ -412,6 +412,10 @@ export class Renderer {
   drawAdBoard(g) {
     g.save();
     const adY = FLOOR_Y - 34;
+    // the repeated text runs past the court: keep it between the two side walls
+    g.beginPath();
+    g.rect(WALL_L, adY, WALL_R - WALL_L, 34);
+    g.clip();
     const ad = g.createLinearGradient(0, adY, 0, FLOOR_Y);
     ad.addColorStop(0, '#1c2558');
     ad.addColorStop(1, '#0e1333');
