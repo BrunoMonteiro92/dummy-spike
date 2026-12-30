@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0b1024" />
+    <meta name="description" content="Dummy Spike — vôlei de bonecos de pano com física ragdoll." />
+    <title>Dummy Spike</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23fff'/%3E%3Cpath d='M32 32 C40 22 52 22 58 30 L58 40 C50 32 42 34 32 32Z' fill='%23ff8a3d'/%3E%3Cpath d='M32 32 C22 26 18 12 24 6 L32 5 C28 14 28 24 32 32Z' fill='%23ff8a3d'/%3E%3Cpath d='M32 32 C30 44 20 54 10 50 L6 42 C16 44 26 40 32 32Z' fill='%23ff8a3d'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="bg" aria-hidden="true"></canvas>
+    <canvas id="game" aria-label="Arena do jogo" data-i18n-aria="aria.arena"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <button class="hud-btn" id="btn-menu" title="Menu principal" data-i18n-title="hud.menuTitle">☰ <span data-i18n="hud.menu">Menu</span></button>
+      <div class="hud-right">
+        <button class="hud-btn" id="btn-sound" title="Som (M)" data-i18n-title="hud.sound">🔊</button>
+        <button class="hud-btn" id="btn-pause" title="Pausar (P / Esc)" data-i18n-title="hud.pause">❚❚</button>
+      </div>
+    </div>
+
+    <!-- Touch controls (player 1) -->
+    <div id="touch" class="hidden" aria-hidden="true">
+      <div class="pad left">
+        <button data-action="left1">◀</button>
+        <button data-action="down1">▼</button>
+        <button data-action="right1">▶</button>
+      </div>
+      <div class="pad right">
+        <button data-action="pass1" class="pass" data-i18n="touch.pass">SAQUE</button>
+        <button data-action="jump1" class="jump" data-i18n="touch.jump">PULO</button>
+      </div>
+    </div>
+
+    <!-- Main menu -->
+    <section id="screen-menu" class="screen">
+      <div class="title-block">
+        <h1 class="logo">DUMMY<span>SPIKE</span></h1>
+        <p class="tagline" data-i18n="menu.tagline">vôlei de bonecos · física ragdoll</p>
+      </div>
+      <nav class="menu">
+        <button class="big" data-go="tournament" data-i18n="menu.tournament">🏆 Torneio</button>
+        <button class="big" data-go="twoplayer" data-i18n="menu.twoPlayers">👥 2 Jogadores</button>
+        <button data-go="instructions" data-i18n="menu.instructions">📖 Instruções</button>
+        <button data-go="options" data-i18n="menu.options">⚙️ Opções</button>
+      </nav>
+      <div class="lang-switch" id="lang-menu" role="group" aria-label="Idioma" data-i18n-aria="menu.language"></div>
+      <p class="footnote" data-i18n-html="menu.footnote">Clique ou pressione <kbd>Enter</kbd> para começar · <kbd>F</kbd> tela cheia</p>
+    </section>
+
+    <!-- Tournament -->
+    <section id="screen-tournament" class="screen hidden">
+      <div class="panel">
+        <h2 data-i18n="tour.title">Torneio</h2>
+        <p class="sub" data-i18n-html="tour.sub">Vença cada adversário (partidas até 10 pontos) para liberar o próximo nível.<br />
+          Cada ponto marcado vale <b>100 × nível</b>, cada ponto sofrido custa <b>25 × nível</b>.</p>
+        <div id="levels" class="levels"></div>
+        <div class="total"><span data-i18n="tour.total">Pontuação total:</span> <b id="total-score">0</b></div>
+        <div class="row">
+          <button data-go="menu" data-i18n="back">← Voltar</button>
+          <button id="btn-reset" class="ghost" data-i18n="tour.reset">Zerar progresso</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Options -->
+    <section id="screen-options" class="screen hidden">
+      <div class="panel wide">
+        <h2 data-i18n="opt.title">Opções</h2>
+        <div class="opt-grid">
+          <fieldset>
+            <legend data-i18n="opt.player" data-i18n-vars='{"n":1}'>Jogador 1</legend>
+            <label><span data-i18n="opt.color">Cor do uniforme</span>
+              <input type="range" id="p1-color" class="hue" min="1" max="60" step="0.5" />
+            </label>
+            <div class="style-pick" id="p1-style"></div>
+          </fieldset>
+          <fieldset>
+            <legend data-i18n="opt.player" data-i18n-vars='{"n":2}'>Jogador 2</legend>
+            <label><span data-i18n="opt.color">Cor do uniforme</span>
+              <input type="range" id="p2-color" class="hue" min="1" max="60" step="0.5" />
+            </label>
+            <div class="style-pick" id="p2-style"></div>
+          </fieldset>
+          <fieldset>
+            <legend data-i18n="opt.video">Vídeo</legend>
+            <label class="check"><input type="checkbox" id="opt-shadows" /> <span data-i18n="opt.shadows">Sombras</span></label>
+            <label class="check"><input type="checkbox" id="opt-effects" /> <span data-i18n="opt.effects">Partículas e efeitos</span></label>
+          </fieldset>
+          <fieldset>
+            <legend data-i18n="opt.audio">Áudio</legend>
+            <label><span data-i18n="opt.music">Música</span> <input type="range" id="opt-music" min="0" max="1" step="0.05" /></label>
+            <label><span data-i18n="opt.sound">Efeitos sonoros</span> <input type="range" id="opt-sound" min="0" max="1" step="0.05" /></label>
+          </fieldset>
+          <fieldset class="span2">
+            <legend data-i18n="opt.language">Idioma</legend>
+            <div class="lang-switch" id="lang-options"></div>
+          </fieldset>
+        </div>
+        <div class="row"><button data-go="menu" data-i18n="back">← Voltar</button></div>
+      </div>
+    </section>
+
+    <!-- Instructions -->
+    <section id="screen-instructions" class="screen hidden">
+      <div class="panel wide">
+        <h2 data-i18n="inst.title">Como jogar</h2>
+        <div class="pages">
+          <div class="page">
+            <h3 data-i18n="inst.goal">Objetivo</h3>
+            <p data-i18n-html="inst.goal1">A partida vai até <b>10 pontos</b>. Faça a bola tocar o chão do lado do adversário.</p>
+            <p data-i18n-html="inst.goal2">No torneio, quanto maior o nível do adversário, mais pontos cada ponto marcado vale. Vença com o melhor placar possível!</p>
+          </div>
+          <div class="page">
+            <h3 data-i18n="inst.touches">Toques</h3>
+            <p data-i18n-html="inst.touches1">Cada lado pode tocar a bola no máximo <b>3 vezes</b>; depois ela precisa ir para o outro lado. Quem saca não pode tocar de novo em seguida.</p>
+            <p data-i18n-html="inst.touches2">Quando a contagem chega a três, a lâmpada do placar fica <b class="red">vermelha</b>. Quando alguém marca, ela fica <b class="green">verde</b>.</p>
+            <p data-i18n-html="inst.touches3">Segurou a bola por mais de 6 segundos no saque? Ponto para o adversário.</p>
+          </div>
+          <div class="page">
+            <h3 data-i18n="inst.traps">Armadilhas</h3>
+            <p data-i18n-html="inst.traps1">Se a bola acertar o <b>botão na parede</b> do seu lado, um <b>quebra-ossos</b> sai da escotilha e persegue você até explodir.</p>
+            <p data-i18n-html="inst.traps2">E cuidado com a <b>lança</b> no meio da quadra: ela é a rede.</p>
+          </div>
+          <div class="page">
+            <h3 data-i18n="inst.controls">Controles</h3>
+            <table class="keys">
+              <tr><th></th><th data-i18n="inst.p1">Jogador 1 (esquerda)</th><th data-i18n="inst.p2">Jogador 2 (direita)</th></tr>
+              <tr><td data-i18n="inst.move">Mover</td><td><kbd>←</kbd> <kbd>→</kbd></td><td><kbd>A</kbd> <kbd>D</kbd></td></tr>
+              <tr><td data-i18n="inst.jump">Pular</td><td><kbd>↑</kbd></td><td><kbd>W</kbd></td></tr>
+              <tr><td data-i18n="inst.crouch">Agachar / firmar</td><td><kbd>↓</kbd></td><td><kbd>S</kbd></td></tr>
+              <tr><td data-i18n="inst.serve">Sacar</td><td><kbd data-i18n="inst.space">Espaço</kbd></td><td><kbd>R</kbd></td></tr>
+            </table>
+            <p class="small" data-i18n-html="inst.note">Contra o computador você também pode usar <kbd>W A S D</kbd> + <kbd>R</kbd>. Gamepads são suportados. <kbd>P</kbd>/<kbd>Esc</kbd> pausa, <kbd>M</kbd> silencia.</p>
+          </div>
+        </div>
+        <div class="row">
+          <button data-go="menu" data-i18n="back">← Voltar</button>
+          <span class="dots" id="inst-dots"></span>
+          <button id="inst-next" data-i18n="inst.next">Próximo →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="screen-pause" class="screen hidden dim">
+      <div class="panel small">
+        <h2 data-i18n="pause.title">Pausado</h2>
+        <div class="col">
+          <button class="big" id="btn-resume" data-i18n="pause.resume">▶ Continuar</button>
+          <button id="btn-quit" data-i18n="pause.quit">Sair para o menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game over -->
+    <section id="screen-over" class="screen hidden">
+      <div class="panel">
+        <h2 id="over-title">Fim de jogo</h2>
+        <div class="final-score" id="over-score"></div>
+        <p class="sub" id="over-detail"></p>
+        <div class="col">
+          <button class="big" id="btn-next" data-i18n="over.next">Próximo nível →</button>
+          <button class="big" id="btn-again" data-i18n="over.again">↻ Jogar novamente</button>
+          <button id="btn-over-menu" data-i18n="over.menu">Menu principal</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="wipe"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
